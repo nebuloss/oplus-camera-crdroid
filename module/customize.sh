@@ -12,13 +12,29 @@ fileprop() {
 }
 DEVICE=$(fileprop ro.lineage.device)
 LOSVER=$(fileprop ro.lineage.build.version)
+# crDroid 13 (Android 17) is LineageOS 24 based with the same infiniti blobs (identical
+# proprietary-files.txt, TheMuppets lineage-24.0), but sets ro.crdroid.* instead of
+# ro.lineage.build.version.
+CRDVER=$(fileprop ro.crdroid.version)
 PRODDEV=$(cat /system/build.prop /system_ext/etc/build.prop /product/etc/build.prop /vendor/build.prop /odm/etc/build.prop 2>/dev/null \
   | grep -m1 -oE '^ro\.product\.([a-z_]+\.)?device=OP611FL1' | cut -d= -f2)
-ui_print "  device: ${DEVICE:-?} ($PRODDEV)  LineageOS: ${LOSVER:-none}  SDK: $API"
+ui_print "  device: ${DEVICE:-?} ($PRODDEV)  LineageOS: ${LOSVER:-none}  crDroid: ${CRDVER:-none}  SDK: $API"
 
 [ "$DEVICE" = infiniti ] || [ "$PRODDEV" = OP611FL1 ] || abort "! This module is only for the OnePlus 15 (infiniti)."
-case "$LOSVER" in 24.*) ;; *) abort "! This module is built for LineageOS 24 only (found '${LOSVER:-none}')." ;; esac
+case "$LOSVER:$CRDVER" in 24.*:*|:17.*) ;; *) abort "! This module is built for LineageOS 24 or crDroid 13 only (found LineageOS '${LOSVER:-none}', crDroid '${CRDVER:-none}')." ;; esac
 [ "$ARCH" = arm64 ] || abort "! arm64 only"
+
+# crDroid ships Aperture next to the OnePlus camera. KernelSU turns each REMOVE path into an
+# overlayfs whiteout (handle_partition moves system/product to product/ for the metamodule), so
+# the app, its Lens launcher and the overlay that points the QR-scanner tile at Aperture are
+# hidden while the module is enabled and come back when it is disabled or removed. On an update
+# the running module already hides these paths, so on crDroid they are added unconditionally.
+REMOVE=
+for f in /product/app/Aperture /product/app/ApertureLensLauncher \
+         /product/overlay/ApertureFrameworksBaseOverlay.apk; do
+  { [ -e "$f" ] || [ -n "$CRDVER" ]; } && REMOVE="$REMOVE /system$f"
+done
+[ -n "$REMOVE" ] && ui_print "- Aperture will be hidden:$REMOVE"
 [ -e /vendor/lib64/hw/camera.qcom.core.so ] || abort "! Qualcomm camera HAL not found on this ROM"
 
 # OnePlus camera layer (camera.oemlayer.v2; ro.hardware.camera=oemlayer.v2). The module's camera app
@@ -80,7 +96,11 @@ rom_src() {  # <ROM path> -> a file holding the ROM's own bytes, or nothing
     [ -e "$c/$rel" ] && { shadowed=1; break; }
   done
   [ $shadowed = 0 ] && { echo "$1"; return; }
-  if mount_odm_ro && [ -f "$ODM_RO/$rel" ]; then echo "$ODM_RO/$rel"; return; fi
+  # With the NoMount metamodule even a second mount of the odm device shows the module's own
+  # files; then fall through to the installed copy of the ROM file, as without a second mount.
+  if mount_odm_ro && [ -f "$ODM_RO/$rel" ] && ! cmp -s "$ODM_RO/$rel" "$INSTALLED/system/odm/$rel"; then
+    echo "$ODM_RO/$rel"; return
+  fi
   # no second mount: the installed version's fixed copy of this ROM file (its own path, or another
   # one as for the layer) is still right while the ODM build hasn't changed. patch_copy accepts
   # bytes that are already fixed. (An update from v0.38 or older has no record of the ODM build.)
@@ -132,8 +152,12 @@ fixlib "$OFFSRC" \
 #    "TRUE;" plus a newline in place of "FALSE;" (an empty line is harmless in this file), so the
 #    fixed bytes also match ColorOS's own file. The file is read by every camera client, so other
 #    apps get ColorOS's FD behaviour too; to keep LineageOS's, comment this call out.
-fixlib /odm/etc/camera/CameraHWConfiguration.config "$MODPATH/system/odm/etc/camera/CameraHWConfiguration.config" 224011 \
-  6664537570706f727420202020202020202020202020202020203d2046414c53453b 6664537570706f727420202020202020202020202020202020203d20545255453b0a "Camera face detection (FDManager)"
+#    The same file also gets AllowOplusHealthMoniterAbort TRUE -> FALSE (one space less before
+#    "=", same length). Otherwise the OnePlus layer's HealthMonitor kills the camera provider
+#    ("inuse 0x42 rgltr_enabled 13 (retries:3)") after other apps' sessions, which the wrapper
+#    routes straight to Qualcomm's HAL, e.g. the Settings QR scanner.
+fixlib /odm/etc/camera/CameraHWConfiguration.config "$MODPATH/system/odm/etc/camera/CameraHWConfiguration.config" 224011+- \
+  6664537570706f727420202020202020202020202020202020203d2046414c53453b+416c6c6f774f706c75734865616c74684d6f6e6974657241626f7274202020203d20545255453b 6664537570706f727420202020202020202020202020202020203d20545255453b0a+416c6c6f774f706c75734865616c74684d6f6e6974657241626f72742020203d2046414c53453b "Camera face detection (FDManager) + HealthMonitor abort off"
 
 # 4) libEIS (ColorOS build): native-handle format reads for SnapAlloc (common.sh, EIS_FIX_*).
 if [ -f /odm/lib64/libEIS.so ]; then

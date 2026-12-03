@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.39-crdroid.1 (fork: crDroid 13 support)
+Based on upstream v0.39. Details in [CRDROID.md](CRDROID.md).
+- **Install on crDroid.** The installer accepts crDroid 13 (`ro.crdroid.version` 17.x) as well as LineageOS 24.
+- **Launch crash fixed.** crDroid's boot-classpath `oplus-fwk.jar` shadows 196 classes of `oplus-camera-stubs.jar`. The new `tools/relocate_shims/` renames them to `com.oplus.camera.los.shim.*` in the stubs, the SDK jars and the APK.
+- **Aperture hidden.** On crDroid the module hides Aperture, its Lens launcher and its QR overlay (KernelSU `REMOVE`), so the OnePlus camera is the default camera.
+- **No more provider kills.** `AllowOplusHealthMoniterAbort` is turned off in the installer's copy of `CameraHWConfiguration.config`. The layer's watchdog no longer kills the camera provider after other apps' sessions.
+- **Updates under NoMount.** `rom_src` no longer takes the module's own file from the second odm mount, so the camera layer is wrapped again when updating under the NoMount metamodule.
+
 ## v0.39 (stable: ColorOS camera app, for LineageOS's ColorOS 11.C.80 builds)
 LineageOS's builds for `infiniti` moved to ColorOS 11.C.80 blobs (`CPH2745_17.0.1.201(EX01)`, new camx HAL): they ship the OnePlus camera layer themselves and no longer ship the camera app's own libraries and data. The module now brings the **ColorOS camera app from that same firmware** (7.006.295), so the app, its SDK, its libraries and LineageOS's camera HAL all come from one build. Tested on a phone in every mode.
 - Requires a LineageOS build with ColorOS blobs: the installer stops with a message if the ROM doesn't ship `/odm/lib64/hw/camera.oemlayer.v2.so`. The module's own OxygenOS layer, its byte edits (`tools/binpatches.json`) and the OFE/DSCA fix are gone (LineageOS ships `libdscaalgo` itself).
