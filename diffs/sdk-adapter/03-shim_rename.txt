@@ -1,0 +1,7 @@
+# 24 references in 6 files; tools/shim_classes.txt lists the classes. Files changed:
+M	smali/com/oplus/ocs/camera/common/util/CameraPerformance$1.smali
+M	smali/com/oplus/ocs/camera/common/util/CameraPerformance.smali
+M	smali/com/oplus/ocs/camera/consumer/apsAdapter/ApsAdapterLog.smali
+M	smali/com/oplus/ocs/camera/consumer/apsAdapter/adapter/ApsTotalResult$CaptureResultWrapper.smali
+M	smali/com/oplus/ocs/camera/consumer/apsAdapter/adapter/ApsTotalResult.smali
+M	smali/com/oplus/ocs/camera/consumer/apsAdapter/adapter/ApsUtils.smali

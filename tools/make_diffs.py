@@ -19,6 +19,8 @@ sys.path.insert(0, str(HERE))
 import build_module as B  # noqa: E402
 
 GIT = ['git', '-c', 'user.name=x', '-c', 'user.email=x']
+# renames touching thousands of files: recorded as the list of files changed, not as a diff
+SUMMARY_ONLY = {'shim_rename', 'stubs_shim_copies'}
 
 
 def record(args, src, name, fns, out):
@@ -34,9 +36,21 @@ def record(args, src, name, fns, out):
         subprocess.run(['git', 'add', '-A'], cwd=t, check=True)
         subprocess.run(GIT + ['commit', '-qm', 'stock'], cwd=t, check=True)
         for i, f in enumerate(fns, 1):
-            f(t)
+            result = f(t)
             subprocess.run(['git', 'add', '-A'], cwd=t, check=True)
-            if f.__name__ == 'camera_drop_embedded_libs':
+            if f.__name__ in SUMMARY_ONLY:
+                files = subprocess.run(
+                    ['git', 'diff', '--cached', '--name-status', '-M'],
+                    cwd=t,
+                    check=True,
+                    capture_output=True,
+                    text=True,
+                ).stdout
+                (out / f'{i:02d}-{f.__name__}.txt').write_text(
+                    f'# {result}; tools/shim_classes.txt lists the classes. Files changed:\n' + files,
+                    newline='\n',
+                )
+            elif f.__name__ == 'camera_drop_embedded_libs':
                 with zipfile.ZipFile(src) as z:
                     lines = [
                         f'{hashlib.sha256(z.read(n)).hexdigest()}  {len(z.read(n))}  {n}'

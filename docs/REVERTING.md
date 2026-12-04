@@ -40,7 +40,8 @@ Byte-level originals of every native edit are stored in `tools/patches.py` (`APS
 | 10 | `camera_no_telemetry` | `diffs/app/10-…` | OPPO's usage statistics (OplusTrack) run again: events built on the report thread and sent to a statistics provider LineageOS doesn't have, plus OplusTrack's crash-report handler. |
 | 11 | `camera_hide_dead_settings` | `diffs/app/11-…` | Shows Quick launch (both entries), the privacy policy link and the user agreement again (`DEAD_SETTINGS` in `tools/patches.py`; on LineageOS they do nothing or fail). |
 | 12 | `camera_scoped_props` | `diffs/app/12-…` (adds `tools/smali-stubs/LosProps.smali` via the stubs jar, `diffs/stubs/`) | The app's three reflective `anim_level` reads (COUI helpers) go to the real system property (unset on LineageOS). |
-| 13 | `camera_drop_embedded_libs` (debloat) | `diffs/app/13-camera_drop_embedded_libs.txt` (name, size and sha256 of each removed library) | Keeps the 37 native libraries inside the APK too (+46 MB). No functional change: the same files ship in `priv-app/OplusCamera/lib/arm64`. |
+| 13 | `shim_rename` (also SDK + adapter; goes with `stubs_shim_copies`) | `diffs/app/13-shim_rename.txt` (files changed; the classes are in `tools/shim_classes.txt`) | The app and SDK use the stubs under their original names again. Fine on LineageOS; on crDroid the ROM's `oplus-fwk.jar` wins and the camera crashes at launch. |
+| 14 | `camera_drop_embedded_libs` (debloat) | `diffs/app/14-camera_drop_embedded_libs.txt` (name, size and sha256 of each removed library) | Keeps the 37 native libraries inside the APK too (+46 MB). No functional change: the same files ship in `priv-app/OplusCamera/lib/arm64`. |
 
 ### Components disabled (debloat), `tools/patches.py: OEM_ONLY_COMPONENTS`
 
@@ -66,6 +67,8 @@ Disabling only stops the system from starting them. The app's own code still run
 | `sdk_facebeauty_path` | `diffs/sdk/02-sdk_facebeauty_path.diff`, `diffs/sdk-adapter/01-sdk_facebeauty_path.diff` |
 | `sdk_session_package_tag` | `diffs/sdk/03-sdk_session_package_tag.diff` |
 | `vendor_tag_aliases` | `diffs/sdk/04-vendor_tag_aliases.diff`, `diffs/sdk-adapter/02-vendor_tag_aliases.diff` |
+| `shim_rename` | `diffs/sdk/05-shim_rename.txt`, `diffs/sdk-adapter/03-shim_rename.txt` (with the app's, above) |
+| `stubs_shim_copies` (stubs jar) | `diffs/stubs/04-stubs_shim_copies.txt`. Skipped only together with `shim_rename`. |
 
 ## 3. Native libraries
 

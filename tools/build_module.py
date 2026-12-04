@@ -53,11 +53,20 @@ APP_PATCHES = [
     P.camera_no_telemetry,
     P.camera_hide_dead_settings,
     P.camera_scoped_props,
+    P.shim_rename,
     P.camera_drop_embedded_libs,
 ]
-SDK_PATCHES = [P.sdk_runtime, P.sdk_facebeauty_path, P.sdk_session_package_tag, P.vendor_tag_aliases]
-ADAPTER_PATCHES = [P.sdk_facebeauty_path, P.vendor_tag_aliases]
-STUBS_PATCHES = [P.stubs_scoped_props, P.stubs_framework_classes, P.stubs_surfaceext_jni]
+SDK_PATCHES = [
+    P.sdk_runtime,
+    P.sdk_facebeauty_path,
+    P.sdk_session_package_tag,
+    P.vendor_tag_aliases,
+    P.shim_rename,
+]
+ADAPTER_PATCHES = [P.sdk_facebeauty_path, P.vendor_tag_aliases, P.shim_rename]
+STUBS_PATCHES = [P.stubs_scoped_props, P.stubs_framework_classes, P.stubs_surfaceext_jni, P.stubs_shim_copies]
+# the app and SDK point at the stubs' renamed copies: both are left out together or not at all
+SHIM_PATCHES = {'shim_rename', 'stubs_shim_copies'}
 
 APK_SRC = 'my_product/app/OplusCamera/OplusCamera.apk'
 SDK_SRC = 'my_product/product_overlay/framework/com.oplus.camera.unit.sdk.jar'
@@ -152,6 +161,28 @@ def apktool_patch(args, src_file, workdir, fns, out_file):
     run(*JAVA, '-jar', args.apktool, 'b', workdir, '-o', out_file)
 
 
+def sign_apk(args, unsigned, workdir, out_file):
+    """zipalign and sign with the module's key (uber-apk-signer), then copy to out_file."""
+    run(
+        'java',
+        '-jar',
+        args.signer,
+        '-a',
+        unsigned,
+        '-o',
+        workdir,
+        '--ks',
+        args.keystore,
+        '--ksAlias',
+        args.ks_alias,
+        '--ksPass',
+        args.ks_pass,
+        '--ksKeyPass',
+        args.ks_pass,
+    )
+    shutil.copy2(next(Path(workdir).glob('*-aligned-signed.apk')), out_file)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--list-patches', action='store_true')
@@ -193,6 +224,8 @@ def main():
     if bad:
         ap.error(f'unknown --skip {bad}; see --list-patches')
     args.skip = set(args.skip)
+    if len(SHIM_PATCHES & args.skip) == 1:
+        ap.error('--skip shim_rename and stubs_shim_copies go together')
     if 'app_blobs' not in args.skip and not args.mkfs_erofs:
         ap.error('mkfs.erofs not found: put it on PATH or pass --mkfs-erofs (or --skip app_blobs)')
     for c in args.enable_component:
@@ -300,26 +333,9 @@ def main():
     print('[4/6] camera app')
     apk = src(dump, APK_SRC)
     apktool_patch(args, apk, work / 'app', APP_PATCHES, work / 'OplusCamera-unsigned.apk')
-    run(
-        'java',
-        '-jar',
-        args.signer,
-        '-a',
-        work / 'OplusCamera-unsigned.apk',
-        '-o',
-        work / 'signed',
-        '--ks',
-        args.keystore,
-        '--ksAlias',
-        args.ks_alias,
-        '--ksPass',
-        args.ks_pass,
-        '--ksKeyPass',
-        args.ks_pass,
-    )
     app = S / 'system_ext/priv-app/OplusCamera'
     (app / 'lib/arm64').mkdir(parents=True, exist_ok=True)
-    shutil.copy2(next((work / 'signed').glob('*-aligned-signed.apk')), app / 'OplusCamera.apk')
+    sign_apk(args, work / 'OplusCamera-unsigned.apk', work / 'signed', app / 'OplusCamera.apk')
     with zipfile.ZipFile(apk) as z:  # native libs live next to the APK (system-app layout)
         for n in z.namelist():
             if n.startswith('lib/arm64-v8a/') and n.endswith('.so'):

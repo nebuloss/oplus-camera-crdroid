@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.39-crdroid.2 (fork: one build for crDroid and LineageOS)
+- **Renaming moved into the build.** `stubs_shim_copies` adds renamed copies (`com.oplus.camera.los.shim.*`) of the stubs classes crDroid's `oplus-fwk.jar` shadows. `shim_rename` points the app and both SDK jars at them. The list is `tools/shim_classes.txt`, made and checked by `tools/shim_classes.py`. One zip now works on crDroid 13 and LineageOS 24, with no extra step after the build.
+- **Originals kept.** The stubs jar keeps the original classes too, so names looked up as strings (reflection, and `CameraMetadataNativeWrapper` from the APS native libraries) behave on LineageOS as before.
+- **Nest mates renamed.** Six inner classes the v0.39-crdroid.1 relocation left behind now move with their outer class. Package-private access between them would have failed with `IllegalAccessError` (`OplusKeyEventManager`, `OplusAudioManager`, `EventConfig`, `DeviceStateManager`, `ViewRootImpl`).
+- **Old tool replaced.** `tools/relocate_shims/` (dexlib2, run on a finished zip) is replaced by `tools/shim_zip.py`, which runs the build's own patches on an existing zip.
+
 ## v0.39-crdroid.1 (fork: crDroid 13 support)
 Based on upstream v0.39. Details in [CRDROID.md](CRDROID.md).
 - **Install on crDroid.** The installer accepts crDroid 13 (`ro.crdroid.version` 17.x) as well as LineageOS 24.

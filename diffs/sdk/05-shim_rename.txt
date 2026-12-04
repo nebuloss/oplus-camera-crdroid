@@ -1,0 +1,21 @@
+# 57 references in 20 files; tools/shim_classes.txt lists the classes. Files changed:
+M	smali/com/oplus/ocs/camera/CameraUnitImpl$4.smali
+M	smali/com/oplus/ocs/camera/CameraUnitImpl.smali
+M	smali/com/oplus/ocs/camera/SdkConfig.smali
+M	smali/com/oplus/ocs/camera/common/util/CameraPerformance$1.smali
+M	smali/com/oplus/ocs/camera/common/util/CameraPerformance.smali
+M	smali/com/oplus/ocs/camera/common/util/CameraUnitLog.smali
+M	smali/com/oplus/ocs/camera/common/util/Util.smali
+M	smali/com/oplus/ocs/camera/consumer/apsAdapter/ApsAdapterLog.smali
+M	smali/com/oplus/ocs/camera/consumer/apsAdapter/adapter/ApsTotalResult$CaptureResultWrapper.smali
+M	smali/com/oplus/ocs/camera/consumer/apsAdapter/adapter/ApsTotalResult.smali
+M	smali/com/oplus/ocs/camera/consumer/apsAdapter/adapter/ApsUtils.smali
+M	smali/com/oplus/ocs/camera/ipusdk/IPULog.smali
+M	smali/com/oplus/ocs/camera/ipusdk/processunit/filter/FilterProcessUnitSDK.smali
+M	smali/com/oplus/ocs/camera/ipusdk/processunit/filter/list/FilterGroupManager.smali
+M	smali/com/oplus/ocs/camera/ipusdk/processunit/filter/list/SystemPropertiesAddonUtil.smali
+M	smali/com/oplus/ocs/camera/ipusdk/processunit/filter/vendorsdk/AbstractFilterSdk.smali
+M	smali/com/oplus/ocs/camera/metadata/captureresult/CloseableCaptureResultManager.smali
+M	smali/com/oplus/ocs/camera/metadata/captureresult/OplusCaptureResultImpl.smali
+M	smali/com/oplus/ocs/camera/producer/info/CameraConfigHelper.smali
+M	smali/com/oplus/ocs/camera/producer/mode/MasterVideoMode.smali

@@ -65,6 +65,11 @@ class Cli(unittest.TestCase):
         r = self.run_build(*args, '--skip', 'no_such_patch', env={'OPLUS_CAMERA_KS_PASS': 'x'})
         self.assertIn('unknown --skip', r.stderr)
 
+    def test_shim_patches_are_skipped_together(self):
+        args = ('--dump', 'x', '--apktool', 'a', '--signer', 's', '--keystore', 'k', '--skip', 'shim_rename')
+        r = self.run_build(*args, env={'OPLUS_CAMERA_KS_PASS': 'x'})
+        self.assertIn('go together', r.stderr)
+
 
 class Secrets(unittest.TestCase):
     def test_password_is_masked_in_printed_commands(self):

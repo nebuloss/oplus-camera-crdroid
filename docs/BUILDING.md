@@ -34,6 +34,24 @@ What the script does:
 5. Decodes, patches, rebuilds and signs the app. Its native libraries are extracted from the stock APK into `priv-app/OplusCamera/lib/arm64`.
 6. Verifies: no `/vendor` files, script syntax, checksums. Then zips.
 
+## crDroid: the shim class list
+
+The build renames the stubs classes a ROM's boot classpath also has (`tools/shim_classes.txt`, see PATCHES.md, `stubs_shim_copies`). When crDroid ships a new `oplus-fwk.jar` (from the phone: `adb pull /system/framework/oplus-fwk.jar`), check the list against it, and remake it if classes are missing:
+
+```sh
+python3 tools/shim_classes.py --oplus-fwk oplus-fwk.jar --check
+python3 tools/shim_classes.py --oplus-fwk oplus-fwk.jar
+```
+
+To support several ROMs, pass one `--oplus-fwk` per ROM.
+
+A zip built without the renaming (upstream's v0.39, for example) can get it afterwards: `tools/shim_zip.py` runs the same patches on the stubs jar, the SDK jars and the app inside the zip, signs the app with your key (password in `OPLUS_CAMERA_KS_PASS`, as for the build) and writes a new zip:
+
+```sh
+python3 tools/shim_zip.py --module oplus-camera-los-v0.39.zip --out oplus-camera-los-v0.39-shim.zip \
+  --apktool apktool.jar --signer uber-apk-signer-1.3.0.jar --keystore my.jks --ks-alias opluscam
+```
+
 ## Leaving changes out
 
 `--list-patches` shows every patch. `--skip <name>` leaves one out, and `--enable-component <class>` keeps a disabled component enabled. Details: REVERTING.md.

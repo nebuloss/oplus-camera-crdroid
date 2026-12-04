@@ -26,9 +26,8 @@ Tested on a CPH2747 with crDroid `v13.1-20261126`, KernelSU-Next v3.4.2 and NoMo
 ## Install
 
 1. Install a metamodule (meta-overlayfs or NoMount) in KernelSU → Modules, then reboot.
-2. On crDroid, use a zip whose stub classes have been relocated for your ROM (see [Building](#building)). The plain upstream zip crashes on crDroid.
-3. Install the zip in KernelSU → Modules, then reboot.
-4. In KernelSU → Superuser, open the ⋮ menu and turn on **Show system apps**. Open **Camera** and turn **Umount modules** off. Do the same for your launcher if *Umount modules by default* is on.
+2. Install this fork's zip in KernelSU → Modules, then reboot. The same zip works on crDroid and LineageOS. Upstream's zip crashes on crDroid.
+3. In KernelSU → Superuser, open the ⋮ menu and turn on **Show system apps**. Open **Camera** and turn **Umount modules** off. Do the same for your launcher if *Umount modules by default* is on.
 
 **Update:** install the new zip over the old one. **Remove:** delete the module and reboot.
 
@@ -39,7 +38,7 @@ Problems? Press the module's **Action** button to save a debug bundle, then see 
 | Problem on crDroid 13 | Fix |
 |---|---|
 | Installer refused to run: crDroid has no `ro.lineage.build.version` | Version check accepts LineageOS 24.* or crDroid 17.* |
-| Camera crashed at start: crDroid puts `oplus-fwk.jar` on the boot classpath, and 196 of its classes shadow the module's stubs | `tools/relocate_shims` renames the shadowed classes in the stubs, SDK jars and APK, then re-signs the APK |
+| Camera crashed at start: crDroid puts `oplus-fwk.jar` on the boot classpath, and 196 of its classes shadow the module's stubs | The build adds renamed copies of those classes (`com.oplus.camera.los.shim.*`) to the stubs jar and points the app and SDK jars at them. The originals stay for name lookups |
 | The OnePlus layer's HealthMonitor killed the camera provider after other apps' sessions (e.g. the Settings QR scanner) | `AllowOplusHealthMoniterAbort` set to `FALSE` by a same-length byte edit at install time |
 | Aperture stayed the default camera | Aperture is hidden on crDroid |
 | Reinstalling under NoMount: the second odm mount shows the module's own files, so they were taken as the ROM originals | Installer detects this and falls back to the installed copy of the ROM file |
@@ -48,18 +47,13 @@ Details and logs: [docs/CRDROID.md](docs/CRDROID.md).
 
 ## Building
 
-Build the module zip as upstream does ([Building](docs/BUILDING.md)). For crDroid, relocate the shadowed stub classes against your ROM's `oplus-fwk.jar` (pull it from the phone or extract it from the ROM's system image):
+As upstream: [Building](docs/BUILDING.md). The crDroid renaming is part of the build. The classes it renames are listed in `tools/shim_classes.txt`. When crDroid updates `oplus-fwk.jar`, check the list against the new jar:
 
 ```sh
-python3 tools/relocate_shims/relocate.py \
-  --module oplus-camera-los-v0.39-crdroid.zip \
-  --oplus-fwk oplus-fwk.jar \
-  --out oplus-camera-los-v0.39-crdroid-relocated.zip \
-  --keystore release.jks --ks-pass-file ks.pass --ks-alias opluscam \
-  --tools ~/tools
+python3 tools/shim_classes.py --oplus-fwk oplus-fwk.jar --check
 ```
 
-Needs `javac`, plus `zipalign` and `apksigner` on `PATH`; `--tools` must contain `smali-dexlib2-3.0.10.jar`, `guava-31.1-android.jar` and `failureaccess-1.0.1.jar`. The script checks that no original type reference is left and that the zip entries were updated. Re-run it whenever crDroid updates `oplus-fwk.jar`.
+`tools/shim_zip.py` adds the renaming to an already built zip, such as upstream's release.
 
 ## Docs
 

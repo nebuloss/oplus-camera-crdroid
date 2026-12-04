@@ -762,3 +762,140 @@ REFLECTIVE_SP = re.compile(
     r'(const-string (v\d+), )"android\.os\.SystemProperties"(\n(?:\s*\.line \d+\n|\s*\n)*'
     r'\s*invoke-static \{\2\}, Ljava/lang/Class;->forName\(Ljava/lang/String;\)Ljava/lang/Class;\n)'
 )
+
+
+# ---------------------------------------------------------------- framework shims under their own names (crDroid)
+
+SHIM_PREFIX = 'com/oplus/camera/los/shim/'
+SHIM_LIST = Path(__file__).parent / 'shim_classes.txt'
+
+
+def shim_classes():
+    """The stubs classes renamed under SHIM_PREFIX (tools/shim_classes.txt, made by
+    tools/shim_classes.py): those a ROM's boot classpath also has, plus their nest mates."""
+    return [n for n in _read(SHIM_LIST).splitlines() if n and not n.startswith('#')]
+
+
+# a type descriptor: scanning left to right, each match takes a whole descriptor, so a name inside
+# a longer one (Lcom/oplus/camera/los/shim/android/os/...) or after a primitive in a method's
+# parameters ((ILandroid/os/...;)V) is read correctly
+_TYPE = re.compile(r'L([\w/$-]+);')
+
+
+class _Shim:
+    def __init__(self, names):
+        self.names = set(names)
+        alt = '|'.join(re.escape(n) for n in sorted(names, key=len, reverse=True))
+        self.quick = re.compile(r'L(?:' + alt + r');')  # files without a match are skipped
+
+    def line(self, line):
+        """Rename the types on one smali line. String values stay as they are: const-string
+        operands and a field's initial value (AIDL descriptors, names looked up by reflection
+        or from native code), so those keep finding the original classes."""
+        s = line.lstrip()
+        if s.startswith('const-string'):
+            return line, 0
+        head, sep, tail = line, '', ''
+        if s.startswith('.field ') and ' = "' in line:
+            head, sep, tail = line.partition(' = "')
+        n = 0
+
+        def sub(m):
+            nonlocal n
+            if m.group(1) not in self.names:
+                return m.group(0)
+            n += 1
+            return 'L' + SHIM_PREFIX + m.group(1) + ';'
+
+        return _TYPE.sub(sub, head) + sep + tail, n
+
+    def rewrite(self, text):
+        if not self.quick.search(text):
+            return text, 0
+        out, total = [], 0
+        for line in text.split('\n'):
+            line, n = self.line(line)
+            out.append(line)
+            total += n
+        return '\n'.join(out), total
+
+
+_CLASS_LINE = re.compile(r'^\.class [^\n]*?L([^;\s]+);', re.M)
+
+
+def _shim_path(f, root, name):
+    """Where a renamed class's file goes: the same smali folder, under SHIM_PREFIX."""
+    smali_dir = Path(root) / Path(f).relative_to(root).parts[0]
+    return smali_dir / (SHIM_PREFIX + name + '.smali')
+
+
+def shim_rename(root):
+    """App, SDK and adapter: every reference to a class in tools/shim_classes.txt points at
+    its renamed copy in the stubs jar (stubs_shim_copies). crDroid puts its own oplus-fwk.jar
+    on the boot classpath, and boot classes win over the stubs library: under their original
+    names the app got crDroid's versions (OplusSystemProperties without LosProps,
+    OplusActivityManager without registerComplexSceneObserver) and crashed. LineageOS has no
+    such classes; the renamed copies are the same code there. A class the app itself defines
+    under one of these names (com.oplus.app.IOplusTaskInfoChangeListener) is renamed with it."""
+    names = shim_classes()
+    shim = _Shim(names)
+    files = refs = 0
+    for f in list(_smali(root)):
+        t = _read(f)
+        u, n = shim.rewrite(t)
+        if not n:
+            continue
+        files, refs = files + 1, refs + n
+        own = _CLASS_LINE.search(t)
+        if own and own.group(1) in names:
+            dst = _shim_path(f, root, own.group(1))
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            _write(dst, u)
+            f.unlink()
+        else:
+            _write(f, u)
+    if not refs:
+        raise ValueError('no reference to a shim class found')
+    return f'{refs} references in {files} files'
+
+
+def stubs_shim_copies(root):
+    """oplus-camera-stubs.jar: add a copy of every class in tools/shim_classes.txt under
+    SHIM_PREFIX (com.oplus.camera.los.shim.android.os.OplusSystemProperties, ...), and point
+    the jar's other classes at the copies, as shim_rename does for the app. The originals stay
+    as they are, so names looked up as strings (by reflection or from native code, e.g.
+    CameraMetadataNativeWrapper from the APS libraries) still find them on LineageOS. A
+    class's nest mates (Outer$Inner) must be renamed with it, or package-private access
+    between them fails; the build stops if the list misses one."""
+    names = shim_classes()
+    shim = _Shim(names)
+    defined = {}
+    for f in _smali(root):
+        m = _CLASS_LINE.search(_read(f))
+        if m:
+            defined[m.group(1)] = f
+    missing = [n for n in names if n not in defined]
+    if missing:
+        raise ValueError(f'not in the stubs jar, update tools/shim_classes.txt: {missing[:5]}')
+    outers = {n.split('$')[0] for n in names}
+    mates = sorted(n for n in defined if n.split('$')[0] in outers and n not in names)
+    if mates:
+        raise ValueError(f'nest mates missing from tools/shim_classes.txt: {mates[:5]}')
+    originals = {defined[n] for n in names}
+    refs = 0
+    for n in names:
+        u, k = shim.rewrite(_read(defined[n]))
+        dst = _shim_path(defined[n], root, n)
+        if dst.exists():
+            raise ValueError(f'{dst.name} is in the stubs jar already')
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        _write(dst, u)
+        refs += k
+    for f in defined.values():
+        if f in originals:
+            continue
+        u, k = shim.rewrite(_read(f))
+        if k:
+            _write(f, u)
+            refs += k
+    return f'{len(names)} classes copied, {refs} references'

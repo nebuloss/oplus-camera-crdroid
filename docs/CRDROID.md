@@ -45,19 +45,35 @@ crDroid's versions:
   Lcom/oplus/osense/complexscene/OplusComplexSceneObserver;)Z in class Landroid/app/OplusActivityManager;
   ```
 
-**Fix:** `tools/relocate_shims/relocate.py`. It runs on a built module zip:
-1. It intersects the stubs' classes with the ROM's `oplus-fwk.jar`.
-2. It renames each shadowed class to `Lcom/oplus/camera/los/shim/<original>`.
-   `DexRelocate.java` does this with a dexlib2 type rewriter, so every type
-   reference is rewritten: class definitions, fields, methods, signatures and
-   array element types. Strings are not touched, so AIDL/HIDL interface
-   descriptors and reflection names are unchanged.
-3. It rewrites the stubs jar, both SDK jars and the APK. For v0.39 that is
-   109,713 + 1,284 + 654 references, and 26 of the APK's 36 dex files.
-4. It checks that no dex still references an original type.
-5. It re-signs the APK (zipalign, apksigner).
+**Fix:** the build gives those classes names no ROM has
+(`tools/patches.py`, `stubs_shim_copies` and `shim_rename`):
+1. `tools/shim_classes.txt` lists the stubs classes that crDroid 13.1's
+   `oplus-fwk.jar` also defines (196), plus their nest mates (6 more:
+   `Outer$Inner` must move with `Outer`, or package-private access between them
+   fails with `IllegalAccessError`). `tools/shim_classes.py` makes the list from a
+   ROM's jar, or checks it.
+2. The stubs jar gets a copy of each of those 202 classes under
+   `com.oplus.camera.los.shim.<original name>`, and its other classes point at
+   the copies.
+3. The app and both SDK jars point at the copies too: every type reference is
+   rewritten, in code, fields, method signatures, annotations and arrays. That's
+   1,239 references in 277 of the app's smali files, 57 in the SDK and 24 in the
+   adapter. The app's own copies of two of these classes move with them.
+4. Strings are not touched, so AIDL/HIDL interface descriptors and names looked
+   up by reflection stay the same.
+5. The original classes stay in the stubs jar, unchanged. On LineageOS, names
+   looked up as strings still find them: the app's reflection, and
+   `CameraMetadataNativeWrapper`, which the APS native libraries find by name.
+   On crDroid those lookups get crDroid's classes, as they did with the earlier
+   fix.
 
-Classes the ROM does not have are left alone and resolve to the stubs as before.
+The result works on both ROMs, from one build. For the app and the SDK jars, the
+set of types it references is identical to the dex-level relocation tested on the
+phone (`tools/relocate_shims/` in v0.39-crdroid.1, now removed). The stubs jar
+adds the originals and the 6 nest mates on top of that.
+
+For a zip built without the renaming, such as upstream's release, `tools/shim_zip.py`
+applies the same patches to the zip (BUILDING.md).
 
 ## 3. Aperture replaced
 
