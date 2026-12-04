@@ -3,11 +3,13 @@
 ## You need
 
 - Linux (or WSL) with `python3`, `java` (17+), `readelf`, `zip`. Windows works too (Git Bash, a `readelf` on `PATH`); the tools write LF line endings there as well.
-- [apktool](https://apktool.org) 2.12+ (`apktool.jar`)
+- [apktool](https://apktool.org) 2.12 (`apktool.jar`; tested with 2.12.1). apktool 3.x builds the app's resources differently (other XML encoding, `.9.png` file names), so the APK no longer matches the released one.
 - [uber-apk-signer](https://github.com/patrickfav/uber-apk-signer) 1.3.0 (`uber-apk-signer.jar`)
-- [erofs-utils](https://github.com/erofs/erofs-utils) 1.8+ (`mkfs.erofs` on `PATH`, or `--mkfs-erofs <path>`) for the image of the camera app's files
+- [erofs-utils](https://github.com/erofs/erofs-utils) 1.8+ (`mkfs.erofs` on `PATH`, or `--mkfs-erofs <path>`) for the image of the camera app's files. It must be built with Android support (`--fs-config-file`); Debian's package isn't. AOSP's prebuilt is (`prebuilts/kernel-build-tools/linux-x86/bin/mkfs.erofs` in a kernel tree, 1.8.3), and gives an image with the same files, labels and modes as the release.
 - the signing keystore (not in the repo). Keep using the same key: a different key means the old app must be removed before the new one installs.
 - the extracted ColorOS firmware for the OnePlus 15 the LineageOS build takes its blobs from (`CPH2745_11.C.80`, ColorOS `CPH2745_17.0.1.201(EX01)`): the `my_product`, `odm`, `system_ext` and `system` partitions, extracted with their SELinux labels. `extract.erofs` (erofs-utils) writes them to `<partition>/config/<partition>_file_contexts`; the build needs `odm/config/odm_file_contexts` to label the camera app's files. Any payload dumper that extracts the images works.
+
+  The global package `CPH2747_17.0.1.201(EX01)` (`CPH2747_11.C.80_1800_202610290518`, sha256 `2e9d528f6a7d0e77ce55ed60c15186d6671a686a59e3a6a3c52d240af50e5cce`) has the same camera files: the checksums in REVERTING.md match, and `tools/check_firmware.py` reports every patch OK. Without `extract.erofs`, mount each image read-only (`mount -o loop,ro`), copy it, and write the odm labels from the mounted files' `security.selinux` attributes, one `/path label` line each, with dots escaped (`/lib64/libAlgoProcess\.so u:object_r:same_process_hal_file:s0`).
 - optional: `clang` + `lld` to rebuild the wrapper (`tools/oemwrap/build.sh`)
 
 ## Build
